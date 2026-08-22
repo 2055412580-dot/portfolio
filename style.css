@@ -672,9 +672,9 @@ img, iframe { max-width: 100%; }
 .vm-btn {
   border: none;
   border-radius: 999px;
-  padding: 7px 18px;
+  padding: 6px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   cursor: pointer;
   transition: transform 0.25s var(--ease-pop), background 0.25s, color 0.25s;
 }
@@ -689,23 +689,24 @@ img, iframe { max-width: 100%; }
 
 /* ==========================================================================
    视频卡片（分类专属页内动态渲染）
+   3:4 纵向卡片 · 桌面每行 6 个（平板 3 个 / 移动 2 个）
    ========================================================================== */
 .video-grid {
-  max-width: 960px;
+  max-width: 1320px;
   width: 100%;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 32px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px 14px;
   position: relative;
   z-index: 1;
 }
 
-.video-card { display: flex; flex-direction: column; gap: 12px; }
+.video-card { display: flex; flex-direction: column; gap: 10px; }
 
 .video-wrap {
-  aspect-ratio: 16 / 9;
-  border-radius: 24px;
+  aspect-ratio: 3 / 4;
+  border-radius: 18px;
   overflow: hidden;
   box-shadow: var(--shadow);
   position: relative;
@@ -723,9 +724,9 @@ img, iframe { max-width: 100%; }
   transform: translate(-50%, -50%);
   width: 0;
   height: 0;
-  border-left: 22px solid rgba(255, 255, 255, 0.95);
-  border-top: 14px solid transparent;
-  border-bottom: 14px solid transparent;
+  border-left: 14px solid rgba(255, 255, 255, 0.95);
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
   filter: drop-shadow(0 4px 10px rgba(212, 163, 163, 0.4));
 }
 .video-wrap.loaded::before { display: none; }
@@ -740,32 +741,34 @@ img, iframe { max-width: 100%; }
 }
 
 .video-meta {
-  padding: 0 6px;
+  padding: 0 4px;
 }
 
 .video-title {
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  line-height: 1.45;
 }
 
 .video-desc {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-soft);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
-.video-desc .en { font-weight: 400; font-size: 12px; margin-top: 2px; }
+.video-desc .en { font-weight: 400; font-size: 10.5px; margin-top: 2px; }
 
 .video-tags {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 12px;
 }
 
 .tag {
-  padding: 3px 14px;
+  padding: 2px 10px;
   border-radius: 999px;
   font-weight: 600;
 }
@@ -774,14 +777,14 @@ img, iframe { max-width: 100%; }
 
 .views { color: var(--ink-soft); font-weight: 600; }
 
-/* 本地视频元素（与 iframe 同尺寸填充 16:9 容器） */
+/* 本地视频元素（3:4 容器内完整显示，避免裁切画面内容） */
 .video-wrap video {
   width: 100%;
   height: 100%;
   display: block;
   position: relative;
   z-index: 1;
-  object-fit: cover;
+  object-fit: contain;
   background: #000;
 }
 
@@ -800,9 +803,9 @@ img, iframe { max-width: 100%; }
   padding: 12px;
   text-shadow: 0 1px 4px rgba(75, 68, 64, 0.5);
 }
-.local-pending .lp-icon { font-size: 26px; line-height: 1; }
-.local-pending strong { font-size: 14px; }
-.local-pending .en { font-size: 11px; opacity: 0.85; margin-top: 0; color: inherit; }
+.local-pending .lp-icon { font-size: 22px; line-height: 1; }
+.local-pending strong { font-size: 13px; }
+.local-pending .en { font-size: 10.5px; opacity: 0.85; margin-top: 0; color: inherit; }
 .video-wrap.loaded .local-pending { display: none; }
 .video-wrap.is-error .local-pending strong { color: #FFD9D9; }
 
@@ -811,6 +814,75 @@ img, iframe { max-width: 100%; }
   background: var(--cream-alt);
   color: var(--ink-soft);
   border: 1.5px solid var(--pink);
+}
+
+/* ==========================================================================
+   百度网盘来源视频（分享链接卡片 · 3:4）
+   ========================================================================== */
+.video-wrap.netdisk-wrap {
+  display: block;
+  text-decoration: none;
+  background:
+    radial-gradient(circle at 28% 18%, rgba(168, 192, 200, 0.5), transparent 65%),
+    linear-gradient(155deg, var(--blue-deep), var(--blue));
+  transition: transform 0.25s var(--ease-pop), box-shadow 0.25s;
+}
+.netdisk-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #FFFFFF;
+  text-align: center;
+  padding: 14px 10px;
+  text-shadow: 0 1px 4px rgba(75, 68, 64, 0.35);
+}
+.netdisk-cover .nd-icon { font-size: 30px; line-height: 1; margin-bottom: 4px; }
+.netdisk-cover strong { font-size: 13.5px; }
+.netdisk-cover .en { font-size: 10.5px; opacity: 0.85; margin-top: 0; color: inherit; font-weight: 400; }
+.nd-play {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--blue-ink);
+  border-radius: 999px;
+  padding: 6px 15px;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+  text-shadow: none;
+}
+.nd-play .en { font-size: 10px; opacity: 0.75; color: inherit; font-weight: 400; margin-left: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .netdisk-wrap:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 36px rgba(94, 125, 138, 0.3);
+  }
+}
+
+/* 网盘来源小标签 */
+.tag-baidu { background: var(--blue-tint); color: var(--blue-ink); }
+
+/* 提取码胶囊（点击复制） */
+.nd-code {
+  border: 1.5px dashed var(--blue-deep);
+  background: var(--blue-tint);
+  color: var(--blue-ink);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nd-code:hover { background: var(--blue-deep); color: #FFFFFF; }
 }
 
 /* ==========================================================================
@@ -1137,7 +1209,9 @@ img, iframe { max-width: 100%; }
   .type-grid { gap: 20px; }
   .door-grid { grid-template-columns: repeat(4, 1fr); gap: 18px; }
 
-  .video-title { font-size: 19px; }
+  /* 平板：视频网格每行 3 个（3:4 纵向卡片） */
+  .video-grid { grid-template-columns: repeat(3, 1fr); gap: 26px 18px; }
+
   .back-top { bottom: 28px; right: 28px; }
 }
 
@@ -1151,9 +1225,10 @@ img, iframe { max-width: 100%; }
 
   .cat-body { padding: 32px 32px 140px; }
 
+  /* 桌面：视频网格每行 6 个（3:4 纵向卡片） */
   .video-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 36px 28px;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 30px 20px;
   }
 
   .entry-card { padding: 20px 26px; }
