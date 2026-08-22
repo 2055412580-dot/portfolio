@@ -283,12 +283,24 @@
           <label><strong>视频来源</strong><span class="en">Source</span></label>
           <div class="source-toggle" data-vf-source>
             <button type="button" class="src-btn active" data-src="bilibili"><strong>B站链接</strong><span class="en">Bilibili</span></button>
-            <button type="button" class="src-btn" data-src="local"><strong>本地视频</strong><span class="en">Local File</span></button>
+            <button type="button" class="src-btn" data-src="local"><strong>本地视频</strong><span class="en">Local</span></button>
+            <button type="button" class="src-btn" data-src="baidu"><strong>百度网盘</strong><span class="en">Netdisk</span></button>
           </div>
         </div>
         <div class="field" data-vf-bvid-field>
           <label for="vf-bvid"><strong>B 站 BV 号</strong><span class="en">Bilibili BVID</span></label>
           <input id="vf-bvid" type="text" data-vf-bvid placeholder="例如 BV1GJ411x7h7，可直接粘贴视频链接" spellcheck="false" autocomplete="off">
+        </div>
+        <div data-vf-pan-field hidden>
+          <div class="field">
+            <label for="vf-pan"><strong>百度网盘分享链接</strong><span class="en">Netdisk Link</span></label>
+            <input id="vf-pan" type="text" data-vf-pan placeholder="例如 https://pan.baidu.com/s/xxxx" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="vf-pcode"><strong>提取码（可选）</strong><span class="en">Passcode</span></label>
+            <input id="vf-pcode" type="text" data-vf-pcode placeholder="例如 abcd，无提取码可留空" maxlength="8" spellcheck="false" autocomplete="off">
+          </div>
+          <p class="file-hint"><strong>保存后前台显示网盘卡片，点击即可跳转播放；若链接是可直接播放的视频地址（.mp4 等），将在页面内直接播放</strong><span class="en">Shows a netdisk card that opens to play; direct media links play inline</span></p>
         </div>
         <div class="field" data-vf-file-field hidden>
           <label><strong>选择本地视频文件</strong><span class="en">Local File</span></label>
