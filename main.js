@@ -102,11 +102,42 @@
       loadLocalVideo(wrap);
       return;
     }
+    // 网盘直链媒体：直接以 <video> 播放远端地址
+    if (wrap.getAttribute("data-media")) {
+      loadMediaVideo(wrap);
+      return;
+    }
     var iframe = wrap.querySelector("iframe[data-src]");
     if (iframe && iframe.getAttribute("src") === "about:blank") {
       iframe.setAttribute("src", iframe.getAttribute("data-src"));
       wrap.classList.add("loaded");
     }
+  }
+
+  // 直链媒体懒加载：<video controls src=远端地址>（百度网盘等来源的直链视频）
+  function loadMediaVideo(wrap) {
+    if (wrap.classList.contains("loaded") || wrap.classList.contains("loading")) return;
+    var src = wrap.getAttribute("data-media");
+    if (!src) return;
+    wrap.classList.add("loading");
+    var vEl = document.createElement("video");
+    vEl.src = src;
+    vEl.controls = true;
+    vEl.setAttribute("playsinline", "");
+    vEl.setAttribute("preload", "metadata");
+    vEl.setAttribute("title", wrap.getAttribute("title") || "");
+    vEl.addEventListener("loadedmetadata", function () {
+      wrap.classList.add("loaded");
+    }, { once: true });
+    vEl.addEventListener("error", function () {
+      wrap.classList.remove("loading");
+      wrap.classList.add("is-error");
+      var pend = wrap.querySelector(".local-pending");
+      if (pend) pend.innerHTML =
+        '<span class="lp-icon">⚠️</span><strong>直链播放失败，请检查链接</strong><span class="en">Media link failed</span>';
+    }, { once: true });
+    wrap.innerHTML = "";
+    wrap.appendChild(vEl);
   }
 
   // 本地视频懒加载：从 IndexedDB 取 Blob → objectURL → <video controls>
@@ -785,10 +816,11 @@
           CAT_KEYS.forEach(function (k) {
             if (!Array.isArray(d[k])) d[k] = [];
             d[k] = d[k].filter(function (v) {
-              // 保留：B站视频（有 bvid）或 本地视频（source=local）
+              // 保留：B站视频（有 bvid）/ 本地视频（source=local）/ 百度网盘视频（source=baidu）
               return v && typeof v === "object" && (
                 (typeof v.bvid === "string" && v.bvid) ||
-                v.source === "local"
+                v.source === "local" ||
+                (v.source === "baidu" && typeof v.panUrl === "string" && v.panUrl)
               );
             });
           });
@@ -851,6 +883,11 @@
     wraps.forEach(function (w) { catVideoIO.observe(w); });
   }
 
+  // 判断是否为可直接内联播放的媒体直链（.mp4 / .webm 等）
+  function isDirectMediaUrl(u) {
+    return /^https?:\/\/.+\.(mp4|webm|ogg|mov|m4v)([?#]|$)/i.test(String(u || ""));
+  }
+
   function videoCardHtml(v, catKey) {
     var tagCls = (catKey === "talking" || catKey === "ai") ? "tag-blue" : "tag-pink";
     var manage = "";
@@ -861,8 +898,9 @@
           '<button type="button" class="vm-btn vm-del" data-vdel="' + esc(v.id) + '"><strong>🗑 删除</strong><span class="en">Delete</span></button>' +
         '</div>';
     }
-    // 媒体区：本地视频用 <video> 懒加载，B站用 iframe
+    // 媒体区：本地视频用 <video> 懒加载；百度网盘直链用 <video>；网盘分享页用跳转卡片；B站用 iframe
     var isLocal = v.source === "local";
+    var isBaidu = v.source === "baidu";
     var mediaHtml;
     if (isLocal) {
       mediaHtml =
@@ -873,6 +911,27 @@
             '<span class="en">Loading…</span>' +
           '</div>' +
         '</div>';
+    } else if (isBaidu && isDirectMediaUrl(v.panUrl)) {
+      // 网盘/外链直链视频：页面内直接播放
+      mediaHtml =
+        '<div class="video-wrap" data-video data-media="' + esc(v.panUrl) + '" title="' + esc(v.title) + '">' +
+          '<div class="local-pending" aria-hidden="true">' +
+            '<span class="lp-icon">⏳</span>' +
+            '<strong>视频准备中</strong>' +
+            '<span class="en">Loading…</span>' +
+          '</div>' +
+        '</div>';
+    } else if (isBaidu) {
+      // 网盘分享链接卡片：点击跳转百度网盘播放
+      mediaHtml =
+        '<a class="video-wrap netdisk-wrap" href="' + esc(v.panUrl) + '" target="_blank" rel="noopener noreferrer" title="' + esc(v.title) + '">' +
+          '<span class="netdisk-cover" aria-hidden="true">' +
+            '<span class="nd-icon">☁️</span>' +
+            '<strong>百度网盘视频</strong>' +
+            '<span class="en">Baidu Netdisk</span>' +
+            '<span class="nd-play"><strong>▶ 前往播放</strong><span class="en">Open to play</span></span>' +
+          '</span>' +
+        '</a>';
     } else {
       mediaHtml =
         '<div class="video-wrap" data-video>' +
@@ -881,7 +940,9 @@
     }
     var sourceTag = isLocal
       ? '<span class="tag tag-local">本地</span>'
-      : '<span class="tag ' + tagCls + '">#' + CATS[catKey].name + '</span>';
+      : isBaidu
+        ? '<span class="tag tag-baidu">网盘</span>'
+        : '<span class="tag ' + tagCls + '">#' + CATS[catKey].name + '</span>';
     return (
       '<article class="video-card cat-video">' +
         mediaHtml +
@@ -895,6 +956,9 @@
             : '') +
           '<div class="video-tags">' + sourceTag +
             (isLocal && v.fileName ? '<span class="views">' + esc(v.fileName) + '</span>' : '') +
+            (isBaidu && v.panCode
+              ? '<button type="button" class="views nd-code" data-ndcode="' + esc(v.panCode) + '" title="点击复制提取码">提取码 ' + esc(v.panCode) + '</button>'
+              : '') +
           '</div>' +
         '</div>' +
         manage +
@@ -985,11 +1049,14 @@
   var editingId = null;
   var pendingDeleteId = null;
 
-  // ---- 视频来源切换（B站 / 本地） ----
+  // ---- 视频来源切换（B站 / 本地 / 百度网盘） ----
   var vfSourceWrap = document.querySelector("[data-vf-source]");
   var vfSrcBtns = vfSourceWrap ? vfSourceWrap.querySelectorAll(".src-btn") : [];
   var vfBvidField = document.querySelector("[data-vf-bvid-field]");
   var vfFileField = document.querySelector("[data-vf-file-field]");
+  var vfPanField = document.querySelector("[data-vf-pan-field]");
+  var vfPan = document.querySelector("[data-vf-pan]");
+  var vfPcode = document.querySelector("[data-vf-pcode]");
   var vfFileInput = document.querySelector("[data-vf-file]");
   var vfPickBtn = document.querySelector("[data-vf-pick]");
   var vfFname = document.querySelector("[data-vf-fname]");
@@ -1001,8 +1068,9 @@
     Array.prototype.forEach.call(vfSrcBtns, function (b) {
       b.classList.toggle("active", b.getAttribute("data-src") === src);
     });
-    if (vfBvidField) vfBvidField.hidden = (src === "local");
+    if (vfBvidField) vfBvidField.hidden = (src !== "bilibili");
     if (vfFileField) vfFileField.hidden = (src !== "local");
+    if (vfPanField) vfPanField.hidden = (src !== "baidu");
   }
   Array.prototype.forEach.call(vfSrcBtns, function (b) {
     b.addEventListener("click", function () { setSource(b.getAttribute("data-src")); });
@@ -1047,9 +1115,13 @@
     vfDesc.value = v ? (v.desc || "") : "";
     vfDescEn.value = v ? (v.descEn || "") : "";
     vfBvid.value = v ? (v.bvid || "") : "";
+    if (vfPan) vfPan.value = v ? (v.panUrl || "") : "";
+    if (vfPcode) vfPcode.value = v ? (v.panCode || "") : "";
     vfCat.value = v ? (videoCatOf(v.id) || catKey || "feed") : (catKey || "feed");
-    // 来源初始化：编辑本地视频 → local；其余 → bilibili
-    var src = (v && v.source === "local") ? "local" : "bilibili";
+    // 来源初始化：编辑时按视频实际来源预选，其余默认 B 站
+    var src = "bilibili";
+    if (v && v.source === "local") src = "local";
+    else if (v && v.source === "baidu") src = "baidu";
     pendingFile = null;
     if (vfFileInput) vfFileInput.value = "";
     setSource(src);
@@ -1123,17 +1195,19 @@
         var fileName = hasNewFile ? pendingFile.name : (existingForName ? (existingForName.fileName || "") : "");
 
         var afterBlob = function () {
-          if (editingId) {
-            var v = findVideo(id);
-            if (!v) { closeVideoModal(); return; }
-            var oldCat = videoCatOf(id);
-            v.source = "local";
-            v.fileName = fileName;
-            v.title = title;
-            v.titleEn = titleEn;
-            v.desc = desc;
-            v.descEn = descEn;
-            delete v.bvid;
+        if (editingId) {
+          var v = findVideo(id);
+          if (!v) { closeVideoModal(); return; }
+          var oldCat = videoCatOf(id);
+          v.source = "local";
+          v.fileName = fileName;
+          v.title = title;
+          v.titleEn = titleEn;
+          v.desc = desc;
+          v.descEn = descEn;
+          delete v.bvid;
+          delete v.panUrl;
+          delete v.panCode;
             if (oldCat && oldCat !== catKey) {
               videos[oldCat] = (videos[oldCat] || []).filter(function (x) { return x.id !== v.id; });
               videos[catKey].push(v);
@@ -1167,6 +1241,55 @@
         return;
       }
 
+      if (currentSource === "baidu") {
+        // ---- 百度网盘分支 ----
+        var panUrl = (vfPan ? vfPan.value : "").trim();
+        if (!/^https?:\/\/.+/i.test(panUrl)) {
+          showVfError("请填写以 http(s):// 开头的百度网盘分享链接 / Netdisk link is required");
+          if (vfPan) vfPan.focus();
+          return;
+        }
+        var panCode = (vfPcode ? vfPcode.value : "").trim();
+
+        if (editingId) {
+          var bv = findVideo(editingId);
+          if (!bv) { closeVideoModal(); return; }
+          var bOldCat = videoCatOf(editingId);
+          var bWasLocal = bv.source === "local";
+          bv.source = "baidu";
+          bv.panUrl = panUrl;
+          if (panCode) bv.panCode = panCode; else delete bv.panCode;
+          bv.title = title;
+          bv.titleEn = titleEn;
+          bv.desc = desc;
+          bv.descEn = descEn;
+          delete bv.bvid;
+          delete bv.fileName;
+          if (bWasLocal) idbDelete(editingId); // 由本地切到网盘：清理旧本地文件
+          if (bOldCat && bOldCat !== catKey) {
+            videos[bOldCat] = (videos[bOldCat] || []).filter(function (x) { return x.id !== bv.id; });
+            videos[catKey].push(bv);
+            finishSave("已保存并移至「" + CATS[catKey].name + "」", "Moved &amp; saved");
+          } else {
+            finishSave("视频信息已更新", "Video updated");
+          }
+        } else {
+          var newItem = {
+            id: uid(),
+            source: "baidu",
+            title: title,
+            titleEn: titleEn,
+            desc: desc,
+            descEn: descEn,
+            panUrl: panUrl
+          };
+          if (panCode) newItem.panCode = panCode;
+          videos[catKey].push(newItem);
+          finishSave("已添加到「" + CATS[catKey].name + "」", "Video added");
+        }
+        return;
+      }
+
       // ---- B 站链接分支 ----
       var bvid = extractBvid(vfBvid.value);
       if (!bvid) {
@@ -1187,6 +1310,8 @@
         v.desc = desc;
         v.descEn = descEn;
         delete v.fileName;
+        delete v.panUrl;
+        delete v.panCode;
         if (wasLocal) idbDelete(editingId); // 由本地切回 B站：清理旧本地文件
         if (oldCat && oldCat !== catKey) {
           videos[oldCat] = (videos[oldCat] || []).filter(function (x) { return x.id !== v.id; });
@@ -1262,6 +1387,21 @@
   // ---- 分类页列表事件委托（修改 / 删除） ----
   if (catList) {
     catList.addEventListener("click", function (e) {
+      // 提取码点击复制（百度网盘来源卡片）
+      var codeBtn = e.target.closest(".nd-code");
+      if (codeBtn) {
+        var code = codeBtn.getAttribute("data-ndcode") || "";
+        if (code && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(function () {
+            showToast("<strong>提取码已复制：" + esc(code) + "</strong><span class=\"en\">Code copied</span>", 1800);
+          }).catch(function () {
+            showToast("<strong>提取码：" + esc(code) + "</strong><span class=\"en\">Copy manually</span>", 2400);
+          });
+        } else {
+          showToast("<strong>提取码：" + esc(code) + "</strong><span class=\"en\">Copy manually</span>", 2400);
+        }
+        return;
+      }
       var editBtn = e.target.closest("[data-vedit]");
       var delBtn = e.target.closest("[data-vdel]");
       if (editBtn) {
